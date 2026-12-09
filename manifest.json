@@ -1,0 +1,14 @@
+{
+  "name": "Rolador pessoal",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "description": "Painel privado de rolagem de atributos e dados. Não usa chat, broadcast nem metadados da sala.",
+  "icon": "https://SEU-USUARIO.github.io/rolador/icon.svg",
+  "action": {
+    "title": "Rolador",
+    "icon": "https://SEU-USUARIO.github.io/rolador/icon.svg",
+    "popover": "https://SEU-USUARIO.github.io/rolador/index.html",
+    "width": 260,
+    "height": 410
+  }
+}

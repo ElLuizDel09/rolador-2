@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rolador pessoal</title>
+<style>
+  /* ---------- Tokens (paleta do tema escuro do Owlbear) ---------- */
+  :root {
+    --bg: #1e2231;
+    --surface: rgba(255, 255, 255, 0.06);
+    --surface-hover: rgba(255, 255, 255, 0.12);
+    --line: rgba(255, 255, 255, 0.1);
+    --text: #ffffff;
+    --muted: rgba(255, 255, 255, 0.6);
+    --accent: #bb99ff;
+    --good: #8de3a5;
+    --bad: #ff8a8a;
+    --radius: 8px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 12px/1.35 "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  main { padding: 10px; display: grid; gap: 10px; }
+
+  button, input {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--surface);
+    cursor: pointer;
+    padding: 6px 4px;
+    transition: background 0.12s;
+  }
+  button:hover { background: var(--surface-hover); }
+  button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button:disabled:hover { background: var(--surface); }
+
+  .primary { background: var(--accent); color: #1e2231; font-weight: 500; }
+  .primary:hover { background: #cdb3ff; }
+  .link { background: none; color: var(--muted); padding: 2px 4px; }
+  .link:hover { background: none; color: var(--text); text-decoration: underline; }
+
+  /* ---------- Viés ---------- */
+  .bias-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .bias-head label { color: var(--muted); }
+  #biasOut { font-variant-numeric: tabular-nums; }
+  #bias { width: 100%; margin: 4px 0 2px; accent-color: var(--accent); }
+  #biasInfo { color: var(--muted); font-size: 11px; }
+
+  /* ---------- Atributos ---------- */
+  .attrs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .attr { display: grid; justify-items: center; gap: 0; padding: 5px 2px; }
+  .attr .l { color: var(--muted); font-size: 11px; }
+  .attr .v { font-size: 17px; font-weight: 500; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .attr .m { color: var(--accent); font-size: 11px; min-height: 1.35em; font-variant-numeric: tabular-nums; }
+  #allBtn { width: 100%; margin-top: 6px; padding: 7px; }
+
+  /* ---------- Dados ---------- */
+  .dice { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .dice button { padding: 6px 0; font-variant-numeric: tabular-nums; }
+  .opts { display: flex; gap: 12px; margin-top: 6px; color: var(--muted); }
+  .opts label { display: flex; align-items: center; gap: 6px; }
+  .opts input {
+    width: 48px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 3px 6px;
+    text-align: center;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  /* ---------- Resultado ---------- */
+  .result {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 2px 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  #big { font-size: 26px; font-weight: 500; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  #big.hi { color: var(--good); }
+  #big.lo { color: var(--bad); }
+  #detail { grid-column: 1 / -1; color: var(--muted); font-size: 11px; min-height: 1.35em; word-break: break-word; }
+  #repeat { grid-row: 1; grid-column: 2; padding: 6px 10px; }
+
+  /* ---------- Histórico ---------- */
+  .hist { display: grid; gap: 2px; color: var(--muted); font-size: 11px; }
+  .hist ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+  .hist li { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+  .hist li b { color: var(--text); font-weight: 400; }
+  .hist .row { display: flex; justify-content: flex-end; }
+
+  @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+
+  <section>
+    <div class="bias-head">
+      <label for="bias">Viés para resultados altos</label>
+      <output id="biasOut" for="bias"></output>
+    </div>
+    <input id="bias" type="range" min="0" max="4" step="0.1">
+    <small id="biasInfo"></small>
+  </section>
+
+  <section>
+    <div class="attrs" id="attrs"></div>
+    <button id="allBtn" class="primary" type="button">Rolar os seis atributos</button>
+  </section>
+
+  <section>
+    <div class="dice" id="dice"></div>
+    <div class="opts">
+      <label>Quantidade <input id="qty" type="number" min="1" max="20" inputmode="numeric"></label>
+      <label>Modificador <input id="mod" type="number" min="-99" max="99" inputmode="numeric"></label>
+    </div>
+  </section>
+
+  <section class="result" aria-live="polite">
+    <div id="big">–</div>
+    <button id="repeat" type="button" title="Repetir a última rolagem (tecla R)">Repetir</button>
+    <div id="detail">Nenhuma rolagem ainda.</div>
+  </section>
+
+  <section class="hist">
+    <ol id="hist"></ol>
+    <div class="row"><button id="clear" class="link" type="button">Limpar histórico</button></div>
+  </section>
+
+</main>
+
+<script>
+/*
+ * Rolador pessoal para Owlbear Rodeo
+ * ----------------------------------
+ * Esta página NÃO carrega o SDK do Owlbear e NÃO faz nenhuma requisição de rede.
+ * Por isso ela não tem como escrever no chat, enviar broadcast, gravar metadados
+ * da sala ou notificar outros jogadores. Tudo fica neste navegador (localStorage
+ * da própria página da extensão).
+ */
+(() => {
+  'use strict';
+
+  /* ================== Configuração ================== */
+  const ATTRIBUTES = [
+    { key: 'for', label: 'For', name: 'Força' },
+    { key: 'des', label: 'Des', name: 'Destreza' },
+    { key: 'con', label: 'Con', name: 'Constituição' },
+    { key: 'int', label: 'Int', name: 'Inteligência' },
+    { key: 'sab', label: 'Sab', name: 'Sabedoria' },
+    { key: 'car', label: 'Car', name: 'Carisma' },
+  ];
+  const DICE = [4, 6, 8, 10, 12, 20, 100];
+  const HISTORY_MAX = 6;
+  const DEFAULTS = { bias: 1, qty: 1, mod: 0 };
+
+  /* ================== Armazenamento local ================== */
+  const store = {
+    get(key, fallback) {
+      try {
+        const raw = localStorage.getItem('rolador:' + key);
+        return raw === null ? fallback : JSON.parse(raw);
+      } catch { return fallback; }
+    },
+    set(key, value) {
+      try { localStorage.setItem('rolador:' + key, JSON.stringify(value)); } catch { /* ignora */ }
+    },
+  };
+
+  const state = {
+    bias: store.get('bias', DEFAULTS.bias),
+    qty: store.get('qty', DEFAULTS.qty),
+    mod: store.get('mod', DEFAULTS.mod),
+    attrs: store.get('attrs', {}),   // key -> { dice: [..], drop: índice, total }
+    hist: store.get('hist', []),     // [{ text, value }]
+    last: store.get('last', null),   // última ação, usada pelo "Repetir"
+    shown: store.get('shown', null), // resultado exibido { big, detail, tone }
+  };
+
+  /* ================== Núcleo de aleatoriedade ================== */
+  // Número uniforme em (0, 1] usando o gerador criptográfico do navegador.
+  function unit() {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    return (buf[0] + 1) / 4294967296;
+  }
+
+  /*
+   * Dado com viés para cima.
+   * Com expoente s = 1 + bias:  P(X <= k) = (k / n) ^ s
+   *   bias = 0  -> dado justo (uniforme)
+   *   bias > 0  -> resultados altos mais frequentes, baixos mais raros
+   * Todas as faces continuam possíveis; só mudam os pesos.
+   */
+  function rollDie(n, bias) {
+    const x = Math.ceil(n * Math.pow(unit(), 1 / (1 + bias)));
+    return Math.min(n, Math.max(1, x));
+  }
+
+  // Média teórica de um dN com o viés atual (usada só para exibir o efeito).
+  function expectedMean(n, bias) {
+    const s = 1 + bias;
+    let mean = 0;
+    for (let k = 1; k <= n; k++) {
+      mean += k * (Math.pow(k / n, s) - Math.pow((k - 1) / n, s));
+    }
+    return mean;
+  }
+
+  /* ================== Regras de rolagem ================== */
+  // Atributo: 4d6 descartando o menor.
+  function rollAttribute() {
+    const dice = Array.from({ length: 4 }, () => rollDie(6, state.bias));
+    const drop = dice.indexOf(Math.min(...dice));
+    const total = dice.reduce((sum, d, i) => (i === drop ? sum : sum + d), 0);
+    return { dice, drop, total };
+  }
+
+  const modifierOf = (score) => Math.floor((score - 10) / 2);
+  const signed = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+  function describeAttr(entry) {
+    const kept = entry.dice.filter((_, i) => i !== entry.drop).join('+');
+    return `${kept} (descartou ${entry.dice[entry.drop]})`;
+  }
+
+  /* ================== Ações ================== */
+  function run(action) {
+    state.last = action;
+    let text, value, big, detail, tone = '';
+
+    if (action.type === 'attr') {
+      const attr = ATTRIBUTES.find((a) => a.key === action.key);
+      const entry = rollAttribute();
+      state.attrs[attr.key] = entry;
+      big = entry.total;
+      detail = `${attr.name}: ${describeAttr(entry)}, mod ${signed(modifierOf(entry.total))}`;
+      text = attr.name; value = entry.total;
+
+    } else if (action.type === 'all') {
+      let sum = 0;
+      const parts = [];
+      ATTRIBUTES.forEach((attr) => {
+        const entry = rollAttribute();
+        state.attrs[attr.key] = entry;
+        sum += entry.total;
+        parts.push(`${attr.label} ${entry.total}`);
+      });
+      big = sum;
+      detail = `Soma dos seis: ${parts.join(', ')}`;
+      text = 'Seis atributos'; value = sum;
+
+    } else {
+      const { sides, qty, mod } = action;
+      const rolls = Array.from({ length: qty }, () => rollDie(sides, state.bias));
+      const sum = rolls.reduce((a, b) => a + b, 0);
+      big = sum + mod;
+      const label = `${qty}d${sides}${mod ? signed(mod) : ''}`;
+      detail = `${label}: ${rolls.join('+')}${mod ? ` ${signed(mod)}` : ''}`;
+      if (qty === 1 && sides > 4) {
+        if (rolls[0] === sides) tone = 'hi';
+        else if (rolls[0] === 1) tone = 'lo';
+      }
+      text = label; value = big;
+    }
+
+    state.shown = { big, detail, tone };
+    state.hist = [{ text, value }, ...state.hist].slice(0, HISTORY_MAX);
+    persist();
+    render();
+  }
+
+  function repeatLast() {
+    if (state.last) run(state.last);
+  }
+
+  function persist() {
+    store.set('bias', state.bias);
+    store.set('qty', state.qty);
+    store.set('mod', state.mod);
+    store.set('attrs', state.attrs);
+    store.set('hist', state.hist);
+    store.set('last', state.last);
+    store.set('shown', state.shown);
+  }
+
+  /* ================== Interface ================== */
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    bias: $('bias'), biasOut: $('biasOut'), biasInfo: $('biasInfo'),
+    attrs: $('attrs'), allBtn: $('allBtn'),
+    dice: $('dice'), qty: $('qty'), mod: $('mod'),
+    big: $('big'), detail: $('detail'), repeat: $('repeat'),
+    hist: $('hist'), clear: $('clear'),
+  };
+
+  // Atributos
+  ATTRIBUTES.forEach((attr) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'attr';
+    btn.dataset.key = attr.key;
+    btn.innerHTML = '<span class="l"></span><span class="v">–</span><span class="m"></span>';
+    btn.querySelector('.l').textContent = attr.label;
+    btn.addEventListener('click', () => run({ type: 'attr', key: attr.key }));
+    els.attrs.appendChild(btn);
+  });
+
+  // Dados
+  DICE.forEach((sides) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = `d${sides}`;
+    btn.title = `Rolar d${sides}`;
+    btn.addEventListener('click', () => {
+      run({ type: 'die', sides, qty: state.qty, mod: state.mod });
+    });
+    els.dice.appendChild(btn);
+  });
+
+  els.allBtn.addEventListener('click', () => run({ type: 'all' }));
+  els.repeat.addEventListener('click', repeatLast);
+
+  els.bias.addEventListener('input', () => {
+    state.bias = Number(els.bias.value);
+    persist();
+    renderBias();
+  });
+
+  els.qty.addEventListener('change', () => {
+    state.qty = clamp(Math.round(Number(els.qty.value) || 1), 1, 20);
+    els.qty.value = state.qty;
+    persist();
+  });
+  els.mod.addEventListener('change', () => {
+    state.mod = clamp(Math.round(Number(els.mod.value) || 0), -99, 99);
+    els.mod.value = state.mod;
+    persist();
+  });
+
+  els.clear.addEventListener('click', () => {
+    state.hist = [];
+    state.shown = null;
+    state.last = null;
+    persist();
+    render();
+  });
+
+  // Tecla R repete a última rolagem (ignorada enquanto se digita num campo).
+  document.addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLInputElement) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'r' || e.key === 'R') { e.preventDefault(); repeatLast(); }
+  });
+
+  function renderBias() {
+    els.bias.value = state.bias;
+    els.biasOut.textContent = state.bias === 0 ? 'Justo' : state.bias.toFixed(1);
+    if (state.bias === 0) {
+      els.biasInfo.textContent = 'Dados sem peso: todas as faces têm a mesma chance.';
+    } else {
+      const m = expectedMean(20, state.bias).toFixed(1);
+      els.biasInfo.textContent = `Média do d20 ≈ ${m} (dado justo: 10,5).`;
+    }
+  }
+
+  function render() {
+    renderBias();
+
+    els.qty.value = state.qty;
+    els.mod.value = state.mod;
+
+    els.attrs.querySelectorAll('.attr').forEach((btn) => {
+      const attr = ATTRIBUTES.find((a) => a.key === btn.dataset.key);
+      const entry = state.attrs[attr.key];
+      btn.querySelector('.v').textContent = entry ? entry.total : '–';
+      btn.querySelector('.m').textContent = entry ? signed(modifierOf(entry.total)) : '';
+      btn.title = entry
+        ? `${attr.name}: ${describeAttr(entry)}. Clique para rolar de novo.`
+        : `Rolar ${attr.name} (4d6, descarta o menor)`;
+    });
+
+    if (state.shown) {
+      els.big.textContent = state.shown.big;
+      els.big.className = state.shown.tone || '';
+      els.detail.textContent = state.shown.detail;
+    } else {
+      els.big.textContent = '–';
+      els.big.className = '';
+      els.detail.textContent = 'Nenhuma rolagem ainda.';
+    }
+    els.repeat.disabled = !state.last;
+
+    els.hist.innerHTML = '';
+    state.hist.forEach((item) => {
+      const li = document.createElement('li');
+      const name = document.createElement('span');
+      const val = document.createElement('b');
+      name.textContent = item.text;
+      val.textContent = item.value;
+      li.append(name, val);
+      els.hist.appendChild(li);
+    });
+    els.clear.hidden = state.hist.length === 0;
+  }
+
+  // Sanitiza o que veio do localStorage e desenha pela primeira vez.
+  state.bias = clamp(Number(state.bias) || 0, 0, 4);
+  state.qty = clamp(Math.round(Number(state.qty)) || 1, 1, 20);
+  state.mod = clamp(Math.round(Number(state.mod)) || 0, -99, 99);
+  if (!Array.isArray(state.hist)) state.hist = [];
+  render();
+})();
+</script>
+</body>
+</html>
